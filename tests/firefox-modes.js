@@ -53,6 +53,7 @@ function fixture() {
     isAdPlaying = () => false;
     setCurrentTime = (v, time) => saveSeek(time);
     updateBtnUi = renderDebug = bindVideoListeners = debugPush = rememberAskExchange = () => {};
+    setBtnStatus = (status) => { btnStatus = status; };
     refreshSettings = async () => ({ enabled, active, adsOnly });
     fetchSponsorBlock = async () => ({ segments: [
       { start: 10, end: 20, category: 'sponsor' },
@@ -68,6 +69,8 @@ function fixture() {
       },
       render: renderMomentsPanel, schedule: startSchedule, autoSeek,
       paint: updatePreviewBar,
+      loading: () => { btnStatus = 'loading'; },
+      token: () => runToken,
       run: () => runForCurrentVideo({ forceFresh: true, jumpToFirst: true }),
       windows: () => playableWindows,
     };
@@ -106,6 +109,23 @@ test("Firefox panel presents three persisted modes and collapsed sponsorships", 
   details.listeners.toggle();
   f.h.render();
   assert.equal(f.panel().children[1].children.find((el) => el.tag === "details").open, true);
+});
+
+test("loading panel exposes mode control and Off immediately cancels pending work", () => {
+  const f = fixture();
+  f.h.configure(true, false);
+  f.h.loading();
+  f.h.render();
+  const header = f.panel().children[0];
+  assert.equal(header.children[0].children[1].className, "yt-tldw-loading-indicator");
+  const mode = header.children.find((el) => el.className?.includes("yt-tldw-mode"));
+  const token = f.h.token();
+  mode.value = "off";
+  mode.listeners.change();
+  assert.equal(f.writes.at(-1).active, false);
+  assert.ok(f.h.token() > token);
+  assert.equal(f.h.autoSeek(), false);
+  assert.equal(f.panel().children[0].children[0].children.length, 1, "loading animation stops");
 });
 
 test("panel navigation jumps to highlighted sections and stays disabled outside On", () => {

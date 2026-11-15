@@ -1425,6 +1425,12 @@
     el.classList.toggle("yt-tldw-inactive", !active);
     el.dataset.theme = theme;
     const title = element("div", "yt-tldw-panel-title", element("strong", "", "Moments"));
+    const loading = active && btnStatus === "loading";
+    if (loading) {
+      const indicator = element("span", "yt-tldw-loading-indicator", "Loading…");
+      indicator.setAttribute("role", "status");
+      title.append(indicator);
+    }
     title.dataset.action = "toggle";
     const genreSel = document.createElement("select");
     genreSel.className = "yt-tldw-pick";
@@ -1474,6 +1480,18 @@
     fn.addEventListener("change", () => {
       updatePickAvailability();
       stagedMode = fn.value;
+      if (loading && fn.value === "off") {
+        // Off is an immediate stop while loading; other picks remain staged.
+        active = false;
+        runToken++;
+        clearTimeout(navigationTimer);
+        cancelSchedule();
+        setBtnStatus("idle", 0);
+        previewBar?.clear();
+        if (bridgeReady) bridgeCall("resetDomSession", { hard: true }, 3000).catch(() => {});
+        api.storage.local.set({ active: false }).catch(() => {});
+        renderMomentsPanel({ emptyHint: "Loading stopped. Functions are off." });
+      }
     });
     const chev = element("span", "yt-tldw-panel-chev");
     chev.dataset.action = "toggle";
@@ -1654,6 +1672,8 @@
     sponsorSkips = [];
     activeWindowIdx = -1;
 
+    setBtnStatus("loading", 0);
+    renderMomentsPanel({ emptyHint: "Loading highlighted sections…" });
     await Queue.prepare(id, getVideoEl());
     Queue.hold(getVideoEl());
     if (token !== runToken || id !== getVideoIdFromUrl()) return;
@@ -1698,6 +1718,7 @@
       await finishRun({ id, settings, moments: [], used: "none", sb: await sbPromise, t0, token, jumpToFirst });
       return;
     }
+    if (token !== runToken || !active) return;
 
     // Settings Apply is an explicit re-extraction. Cancel any in-flight MAIN-world
     // Ask before starting so it cannot be mistaken for the new prompt/session.
@@ -1769,6 +1790,10 @@
     setBtnStatus("idle", 0);
     Queue.prepare(id, getVideoEl());
     if (id) {
+      if (enabled) {
+        setBtnStatus(active ? "loading" : "idle", 0);
+        renderMomentsPanel({ emptyHint: active ? "Loading highlighted sections…" : "Functions are off" });
+      }
       navigationTimer = setTimeout(() => {
         injectPlayerButton();
         runForCurrentVideo();

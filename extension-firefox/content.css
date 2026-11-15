@@ -300,10 +300,30 @@ html #yt-tldw-moments[data-theme="light"] {
 }
 #yt-tldw-moments .yt-tldw-panel-title {
   display: flex;
-  flex-direction: column;
-  gap: 2px;
+  align-items: center;
+  gap: 8px;
   min-width: 0;
   flex: 1;
+}
+#yt-tldw-moments .yt-tldw-loading-indicator {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 11px;
+  color: var(--yt-tldw-muted);
+}
+#yt-tldw-moments .yt-tldw-loading-indicator::before {
+  content: "";
+  width: 10px;
+  height: 10px;
+  border: 2px solid var(--yt-tldw-border);
+  border-top-color: var(--yt-tldw-accent);
+  border-radius: 50%;
+  animation: yt-tldw-loading-spin 0.9s linear infinite;
+}
+@keyframes yt-tldw-loading-spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) {
+  #yt-tldw-moments .yt-tldw-loading-indicator::before { animation: none; }
 }
 #yt-tldw-moments .yt-tldw-panel-title strong {
   font-size: 16px;
