@@ -203,13 +203,35 @@ html #yt-tldw-moments[data-theme="light"] {
   right: auto;
 }
 #yt-tldw-moments .yt-tldw-panel-hd {
-  display: flex;
+  display: grid;
+  grid-template-columns: max-content max-content minmax(0, 1fr) max-content;
   align-items: center;
-  justify-content: flex-start;
-  flex-wrap: wrap;
-  gap: 6px;
-  padding: 8px 10px;
+  gap: 4px;
+  padding: 6px 10px;
   user-select: none;
+}
+#yt-tldw-moments .yt-tldw-panel-hd .yt-tldw-panel-title {
+  grid-row: 1;
+  grid-column: 1 / 4;
+}
+#yt-tldw-moments .yt-tldw-panel-hd .yt-tldw-panel-chev {
+  grid-row: 1;
+  grid-column: 4;
+  justify-self: end;
+}
+#yt-tldw-moments .yt-tldw-panel-hd .yt-tldw-pick,
+#yt-tldw-moments .yt-tldw-panel-hd [data-action="apply-picks"] {
+  grid-row: 2;
+  min-width: 0;
+  max-width: 100%;
+}
+#yt-tldw-moments .yt-tldw-panel-hd [data-action="previous"] {
+  grid-row: 3;
+  grid-column: 1;
+}
+#yt-tldw-moments .yt-tldw-panel-hd [data-action="next"] {
+  grid-row: 3;
+  grid-column: 2;
 }
 #yt-tldw-moments .yt-tldw-panel-hd [data-action="toggle"] {
   cursor: pointer;

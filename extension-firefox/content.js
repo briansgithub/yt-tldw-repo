@@ -1428,7 +1428,7 @@
     el.classList.toggle("yt-tldw-collapsed", momentsPanelCollapsed);
     el.classList.toggle("yt-tldw-inactive", !active);
     el.dataset.theme = theme;
-    const title = element("div", "yt-tldw-panel-title", element("strong", "", "Moments:"));
+    const title = element("div", "yt-tldw-panel-title", element("strong", "", "Moments"));
     title.dataset.action = "toggle";
     const genreSel = document.createElement("select");
     genreSel.className = "yt-tldw-pick";
