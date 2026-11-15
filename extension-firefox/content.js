@@ -1395,6 +1395,9 @@
         if (action === "apply-picks") {
           ev.preventDefault();
           ev.stopPropagation();
+          sponsorshipsExpanded = false;
+          const disclosure = el.querySelector?.(".yt-tldw-sponsorships");
+          if (disclosure) disclosure.open = false;
           api.runtime.sendMessage({
             type: "YT_TLDW_SET_SETTINGS",
             settings: {
@@ -1479,19 +1482,22 @@
     updatePickAvailability();
     fn.addEventListener("change", () => {
       updatePickAvailability();
-      stagedMode = fn.value;
-      if (loading && fn.value === "off") {
-        // Off is an immediate stop while loading; other picks remain staged.
-        active = false;
+      stagedMode = null;
+      active = fn.value !== "off";
+      adsOnly = fn.value === "ads";
+      sponsorshipsExpanded = false;
+      const disclosure = el.querySelector?.(".yt-tldw-sponsorships");
+      if (disclosure) disclosure.open = false;
+      if (!active) {
         runToken++;
         clearTimeout(navigationTimer);
         cancelSchedule();
         setBtnStatus("idle", 0);
         previewBar?.clear();
         if (bridgeReady) bridgeCall("resetDomSession", { hard: true }, 3000).catch(() => {});
-        api.storage.local.set({ active: false }).catch(() => {});
-        renderMomentsPanel({ emptyHint: "Loading stopped. Functions are off." });
+        renderMomentsPanel({ emptyHint: "Functions are off." });
       }
+      api.storage.local.set({ active, adsOnly }).catch(() => {});
     });
     const chev = element("span", "yt-tldw-panel-chev");
     chev.dataset.action = "toggle";
@@ -1503,7 +1509,7 @@
     sponsors.addEventListener("toggle", () => {
       if (sponsors.isConnected) sponsorshipsExpanded = sponsors.open;
     });
-    body.append(sponsors);
+    if (sponsorSkips.length) body.append(sponsors);
     function row(tag, className, segment, label) {
       const range = fmt(segment.start) + "–" + fmt(segment.end);
       const item = element(tag, className, element("span", "yt-tldw-row-t", range),
@@ -1521,7 +1527,6 @@
     });
     sponsorSkips.forEach((skip) => sponsors.append(row("div", "yt-tldw-row yt-tldw-sponsor", skip,
       "Skip: " + (skip.category || "sponsor"))));
-    if (!sponsorSkips.length) sponsors.append(element("div", "yt-tldw-empty", "No ad or sponsorship sections available for this video."));
     if (!playableWindows.length && !sponsorSkips.length) body.append(element("div", "yt-tldw-empty", emptyHint || "No moments"));
     const previous = element("button", "yt-tldw-apply", "Previous");
     const next = element("button", "yt-tldw-apply", "Next");
@@ -1829,6 +1834,11 @@
       const settingsChanged = !!(changes.method || changes.genre || changes.intensity);
       const applied = !!changes.applyAt;
       if (applied) stagedMode = null;
+      if (applied || settingsChanged || changes.active || changes.adsOnly) {
+        sponsorshipsExpanded = false;
+        const disclosure = document.getElementById(PANEL_ID)?.querySelector(".yt-tldw-sponsorships");
+        if (disclosure) disclosure.open = false;
+      }
       if (settingsChanged || applied) {
         debugPush({
           event: settingsChanged ? "settings-changed" : "apply-refresh",

@@ -93,8 +93,9 @@ test("Firefox panel presents three persisted modes and collapsed sponsorships", 
   for (const [value, active, adsOnly] of [["off", false, false], ["ads", true, true], ["on", true, false]]) {
     select.value = value;
     select.listeners.change();
-    assert.equal(f.writes.length, 0, "selector changes must not persist settings");
-    assert.equal(f.messages.length, 0, "selector changes must not apply settings");
+    assert.equal(f.writes.at(-1).active, active, "mode applies immediately");
+    assert.equal(f.writes.at(-1).adsOnly, adsOnly);
+    assert.equal(f.messages.length, 0, "mode must not apply staged genre/intensity");
     const action = { getAttribute: () => "apply-picks" };
     f.panel().listeners.click({ target: { closest: () => action }, preventDefault() {}, stopPropagation() {} });
     const patch = f.messages.at(-1).settings;
@@ -109,6 +110,13 @@ test("Firefox panel presents three persisted modes and collapsed sponsorships", 
   details.listeners.toggle();
   f.h.render();
   assert.equal(f.panel().children[1].children.find((el) => el.tag === "details").open, true);
+});
+
+test("sponsorship disclosure is absent when no segments are available", () => {
+  const f = fixture();
+  f.h.configure(true, false);
+  f.h.render();
+  assert.equal(f.panel().children[1].children.some((el) => el.tag === "details"), false);
 });
 
 test("loading panel exposes mode control and Off immediately cancels pending work", () => {
