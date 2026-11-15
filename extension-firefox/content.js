@@ -1505,11 +1505,10 @@
     const body = element("div", "yt-tldw-panel-body");
     const sponsors = element("details", "yt-tldw-sponsorships");
     sponsors.open = sponsorshipsExpanded;
-    sponsors.append(element("summary", "", `Ads / Sponsorships (${sponsorSkips.length})`));
+    sponsors.append(element("summary", "", "Ads / Sponsorships"));
     sponsors.addEventListener("toggle", () => {
       if (sponsors.isConnected) sponsorshipsExpanded = sponsors.open;
     });
-    if (sponsorSkips.length) body.append(sponsors);
     function row(tag, className, segment, label) {
       const range = fmt(segment.start) + "–" + fmt(segment.end);
       const item = element(tag, className, element("span", "yt-tldw-row-t", range),
@@ -1527,6 +1526,7 @@
     });
     sponsorSkips.forEach((skip) => sponsors.append(row("div", "yt-tldw-row yt-tldw-sponsor", skip,
       "Skip: " + (skip.category || "sponsor"))));
+    if (sponsorSkips.length) body.append(sponsors);
     if (!playableWindows.length && !sponsorSkips.length) body.append(element("div", "yt-tldw-empty", emptyHint || "No moments"));
     const previous = element("button", "yt-tldw-apply", "Previous");
     const next = element("button", "yt-tldw-apply", "Next");

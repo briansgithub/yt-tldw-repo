@@ -105,7 +105,7 @@ test("Firefox panel presents three persisted modes and collapsed sponsorships", 
   }
   const details = f.panel().children[1].children.find((el) => el.tag === "details");
   assert.equal(details.open, false);
-  assert.equal(details.children[0].children[0], "Ads / Sponsorships (1)");
+  assert.equal(details.children[0].children[0], "Ads / Sponsorships");
   details.open = true;
   details.listeners.toggle();
   f.h.render();
