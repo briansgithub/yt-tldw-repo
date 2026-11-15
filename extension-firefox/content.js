@@ -1373,10 +1373,6 @@
       removeMomentsPanel();
       return;
     }
-    if (active && !playableWindows.length && !sponsorSkips.length && !emptyHint && !momentsShowAskIo) {
-      removeMomentsPanel();
-      return;
-    }
     if (used) lastUsedMethod = used;
     const video = getVideoEl();
     let el = document.getElementById(PANEL_ID);
@@ -1483,6 +1479,13 @@
     chev.dataset.action = "toggle";
     chev.setAttribute("aria-hidden", "true");
     const body = element("div", "yt-tldw-panel-body");
+    const sponsors = element("details", "yt-tldw-sponsorships");
+    sponsors.open = sponsorshipsExpanded;
+    sponsors.append(element("summary", "", `Ads / Sponsorships (${sponsorSkips.length})`));
+    sponsors.addEventListener("toggle", () => {
+      if (sponsors.isConnected) sponsorshipsExpanded = sponsors.open;
+    });
+    body.append(sponsors);
     function row(tag, className, segment, label) {
       const range = fmt(segment.start) + "–" + fmt(segment.end);
       const item = element(tag, className, element("span", "yt-tldw-row-t", range),
@@ -1498,17 +1501,9 @@
       item.dataset.idx = index;
       body.append(item);
     });
-    if (sponsorSkips.length) {
-      const sponsors = element("details", "yt-tldw-sponsorships");
-      sponsors.open = sponsorshipsExpanded;
-      sponsors.append(element("summary", "", `Sponsorships (${sponsorSkips.length})`));
-      sponsorSkips.forEach((skip) => sponsors.append(row("div", "yt-tldw-row yt-tldw-sponsor", skip,
-        "Skip: " + (skip.category || "sponsor"))));
-      sponsors.addEventListener("toggle", () => {
-        if (sponsors.isConnected) sponsorshipsExpanded = sponsors.open;
-      });
-      body.append(sponsors);
-    }
+    sponsorSkips.forEach((skip) => sponsors.append(row("div", "yt-tldw-row yt-tldw-sponsor", skip,
+      "Skip: " + (skip.category || "sponsor"))));
+    if (!sponsorSkips.length) sponsors.append(element("div", "yt-tldw-empty", "No ad or sponsorship sections available for this video."));
     if (!playableWindows.length && !sponsorSkips.length) body.append(element("div", "yt-tldw-empty", emptyHint || "No moments"));
     const previous = element("button", "yt-tldw-apply", "Previous");
     const next = element("button", "yt-tldw-apply", "Next");

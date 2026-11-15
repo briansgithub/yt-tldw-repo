@@ -255,10 +255,19 @@ html #yt-tldw-moments[data-theme="light"] {
   border-color: var(--yt-tldw-accent);
 }
 #yt-tldw-moments .yt-tldw-sponsorships summary {
+  display: list-item;
+  list-style: disclosure-closed inside;
   padding: 8px 10px;
   color: var(--yt-tldw-muted);
   cursor: pointer;
   font-weight: 600;
+}
+#yt-tldw-moments .yt-tldw-sponsorships[open] summary { list-style-type: disclosure-open; }
+#yt-tldw-moments .yt-tldw-sponsorships {
+  margin: 4px 6px;
+  border: 1px solid var(--yt-tldw-border);
+  border-radius: 6px;
+  background: var(--yt-tldw-bg);
 }
 #yt-tldw-moments .yt-tldw-mode { min-height: 32px; }
 #yt-tldw-moments.yt-tldw-inactive .yt-tldw-panel-body { opacity: 0.45; }
