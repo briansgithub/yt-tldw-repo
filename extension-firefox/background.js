@@ -99,6 +99,8 @@ async function patchSettings(partial) {
   if (partial.method !== undefined) patch.method = normalizeMethod(partial.method);
   if (partial.debug !== undefined) patch.debug = !!partial.debug;
   if (partial.autoJump !== undefined) patch.autoJump = !!partial.autoJump;
+  if (partial.active !== undefined) patch.active = !!partial.active;
+  if (partial.adsOnly !== undefined) patch.adsOnly = !!partial.adsOnly;
   if (partial.applyAt !== undefined) patch.applyAt = Number(partial.applyAt) || Date.now();
   if (!Object.keys(patch).length) return getState();
   await extension.storage.local.set(patch);

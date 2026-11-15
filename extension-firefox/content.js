@@ -12,7 +12,7 @@
   const api = globalThis.browser || chrome;
   const Queue = globalThis.YtTldwQueuePlayback;
   const mobile = location.hostname === "m.youtube.com";
-  const autoSeek = () => !partyFollow && (Queue.isActive() ? !Queue.full() : autoJump);
+  const autoSeek = () => active && !adsOnly && !partyFollow && (Queue.isActive() ? !Queue.full() : autoJump);
   const STORAGE_DEFAULTS = { ...S.DEFAULTS };
 
   let enabled = false;
@@ -22,8 +22,11 @@
   let intensity = "mild";
   let autoJump = true;
   let active = true; // moments-panel switch; false pauses every function, panel stays
+  let adsOnly = false;
+  let sponsorshipsExpanded = false;
   let theme = "dark";
   let stagedGenre = null;
+  let stagedMode = null;
   let stagedIntensity = null;
   let momentCache = null; // last Ask/heatmap result for the visible video
   let askTemplate = null;
@@ -245,6 +248,7 @@
       intensity = nextIntensity;
       autoJump = data.autoJump !== false;
       active = data.active !== false;
+      adsOnly = data.adsOnly === true;
       theme = S.normalizeTheme(data.theme);
       askTemplate = data.askTemplate || null;
       if (askTemplate?.body) {
@@ -269,7 +273,7 @@
     } catch (e) {
       log("refreshSettings failed", e);
     }
-    return { enabled, method, debug, genre, intensity, autoJump, active, theme, askTemplate };
+    return { enabled, method, debug, genre, intensity, autoJump, active, adsOnly, theme, askTemplate };
   }
 
   function rememberAskExchange({ prompt, response } = {}) {
@@ -434,7 +438,7 @@
   }
 
   function jumpToSegment(direction) {
-    if (!enabled || !active || !playableWindows.length) return;
+    if (!enabled || !active || adsOnly || !playableWindows.length) return;
     const video = getVideoEl();
     if (!video) return;
     const t = video.currentTime || 0;
@@ -670,7 +674,7 @@
 
   function buildWindows(moments, sbSegments) {
     const alwaysSkip = (sbSegments || []).filter((s) =>
-      ["sponsor", "selfpromo", "interaction"].includes(s.category)
+      (adsOnly ? ["sponsor", "selfpromo"] : ["sponsor", "selfpromo", "interaction"]).includes(s.category)
     );
     sponsorSkips = alwaysSkip
       .map((s) => ({ start: s.start, end: s.end, category: s.category }))
@@ -900,7 +904,7 @@
       const key = (e.key || "").toLowerCase();
       if (key !== "n" && key !== "p") return;
       if (!e.isTrusted || e.ctrlKey || e.metaKey || e.altKey || e.shiftKey || e.repeat) return;
-      if (e.target?.closest?.("input, textarea, [contenteditable]")) return;
+      if (e.target?.closest?.("input, textarea, select, button, summary, [contenteditable]")) return;
       if (!enabled || !active) return;
       e.preventDefault();
       e.stopPropagation();
@@ -914,7 +918,7 @@
     onVideo("loadedmetadata", redrawBar);
     onVideo("durationchange", redrawBar);
     onVideo("ended", (video) => {
-      if (!isAdPlaying() && !watchPartyActive() && playableWindows.length) Queue.done();
+      if (enabled && active && !isAdPlaying() && !watchPartyActive() && (adsOnly || playableWindows.length)) Queue.done();
     });
     // Highlight only — class swap when window index changes (no intervals)
     onVideo("timeupdate", (video) => {
@@ -1331,7 +1335,7 @@
   function updatePreviewBar() {
     ensurePreviewBar();
     if (!previewBar) return;
-    if (!enabled || (!playableWindows.length && !sponsorSkips.length)) {
+    if (!enabled || !active || (!playableWindows.length && !sponsorSkips.length)) {
       previewBar.clear();
       return;
     }
@@ -1343,7 +1347,7 @@
     }
     if (!duration) return;
     const segs = [];
-    for (const w of playableWindows) {
+    for (const w of adsOnly ? [] : playableWindows) {
       segs.push({ start: w.start, end: w.end, kind: "good", title: w.title || "moment" });
     }
     for (const s of sponsorSkips) {
@@ -1357,7 +1361,7 @@
     previewBar.set(segs, duration);
     debugPush({
       event: "preview-bar-set",
-      goods: playableWindows.length,
+      goods: adsOnly ? 0 : playableWindows.length,
       sponsors: sponsorSkips.length,
       duration: Math.round(duration),
       sponsorColor: "#e53935",
@@ -1388,10 +1392,8 @@
           setMomentsCollapsed(!momentsPanelCollapsed);
           return;
         }
-        if (action === "toggle-active") {
-          ev.preventDefault();
-          ev.stopPropagation();
-          api.storage.local.set({ active: !active }).catch(() => {});
+        if (action === "previous" || action === "next") {
+          jumpToSegment(action === "previous" ? -1 : 1);
           return;
         }
         if (action === "apply-picks") {
@@ -1400,6 +1402,8 @@
           api.runtime.sendMessage({
             type: "YT_TLDW_SET_SETTINGS",
             settings: {
+              active: (stagedMode || (!active ? "off" : adsOnly ? "ads" : "on")) !== "off",
+              adsOnly: stagedMode === "ads" || (stagedMode == null && adsOnly),
               genre: S.normalizeGenre(stagedGenre || genre),
               intensity: S.normalizeIntensity(stagedIntensity || intensity),
               applyAt: Date.now(),
@@ -1455,14 +1459,26 @@
     const applyBtn = element("button", "yt-tldw-apply", "Apply");
     applyBtn.type = "button";
     applyBtn.dataset.action = "apply-picks";
-    applyBtn.title = "Apply genre and intensity to this video";
-    const fn = element("button", "yt-tldw-fn" + (active ? " is-on" : ""));
-    fn.type = "button";
-    fn.dataset.action = "toggle-active";
-    fn.title = active ? "Functions on. Turn off to pause YT-TLDW; this panel stays." : "Functions off. Turn on to resume.";
-    fn.setAttribute("aria-label", active ? "YT-TLDW functions on" : "YT-TLDW functions off");
-    fn.setAttribute("aria-pressed", String(active));
-    fn.append(element("span", "yt-tldw-fn-knob"));
+    applyBtn.title = "Apply playback mode, genre and intensity to this video";
+    const fn = element("select", "yt-tldw-pick yt-tldw-mode");
+    fn.setAttribute("aria-label", "Playback mode");
+    fn.title = "Off: pause YT-TLDW. Skip Ads: skip ads and mark them red. On: play moments and skip sponsorships.";
+    for (const [value, label] of [["off", "Off"], ["ads", "Skip Ads"], ["on", "On"]]) {
+      const option = element("option", "", label);
+      option.value = value;
+      fn.append(option);
+    }
+    fn.value = stagedMode || (!active ? "off" : adsOnly ? "ads" : "on");
+    const updatePickAvailability = () => {
+      const disabled = fn.value !== "on";
+      genreSel.disabled = disabled;
+      intensitySel.disabled = disabled;
+    };
+    updatePickAvailability();
+    fn.addEventListener("change", () => {
+      updatePickAvailability();
+      stagedMode = fn.value;
+    });
     const chev = element("span", "yt-tldw-panel-chev");
     chev.dataset.action = "toggle";
     chev.setAttribute("aria-hidden", "true");
@@ -1482,10 +1498,27 @@
       item.dataset.idx = index;
       body.append(item);
     });
-    sponsorSkips.forEach((skip) => body.append(row("div", "yt-tldw-row yt-tldw-sponsor", skip,
-      "Skip: " + (skip.category || "sponsor"))));
+    if (sponsorSkips.length) {
+      const sponsors = element("details", "yt-tldw-sponsorships");
+      sponsors.open = sponsorshipsExpanded;
+      sponsors.append(element("summary", "", `Sponsorships (${sponsorSkips.length})`));
+      sponsorSkips.forEach((skip) => sponsors.append(row("div", "yt-tldw-row yt-tldw-sponsor", skip,
+        "Skip: " + (skip.category || "sponsor"))));
+      sponsors.addEventListener("toggle", () => {
+        if (sponsors.isConnected) sponsorshipsExpanded = sponsors.open;
+      });
+      body.append(sponsors);
+    }
     if (!playableWindows.length && !sponsorSkips.length) body.append(element("div", "yt-tldw-empty", emptyHint || "No moments"));
-    el.replaceChildren(element("div", "yt-tldw-panel-hd", title, genreSel, intensitySel, applyBtn, fn, chev), body);
+    const previous = element("button", "yt-tldw-apply", "Previous");
+    const next = element("button", "yt-tldw-apply", "Next");
+    for (const [button, action, label] of [[previous, "previous", "Previous highlighted section"], [next, "next", "Next highlighted section"]]) {
+      button.type = "button";
+      button.dataset.action = action;
+      button.setAttribute("aria-label", label);
+      button.disabled = !active || adsOnly || !playableWindows.length;
+    }
+    el.replaceChildren(element("div", "yt-tldw-panel-hd", title, fn, genreSel, intensitySel, applyBtn, previous, next, chev), body);
     mountMomentsPanelHost(el);
     activeWindowIdx = -1;
     highlightMomentsPanel(video?.currentTime || 0);
@@ -1650,6 +1683,18 @@
     }
 
     const sbPromise = fetchSponsorBlock(id).catch(() => null);
+    if (settings.adsOnly) {
+      const sb = await sbPromise;
+      if (token !== runToken || id !== getVideoIdFromUrl()) return;
+      playableWindows = buildWindows([], sb?.segments || []);
+      setBtnStatus("ready", 0);
+      renderMomentsPanel({ emptyHint: "Skip Ads: full video playback, with ads marked red and skipped" });
+      updatePreviewBar();
+      bindVideoListeners();
+      Queue.ready(getVideoEl(), true);
+      startSchedule();
+      return;
+    }
     try {
       await ensureBridge();
     } catch (e) {
@@ -1723,6 +1768,7 @@
     lastAskResponse = "";
     lastDebug = [];
     lastUsedMethod = "";
+    sponsorshipsExpanded = false;
     removeMomentsPanel();
     previewBar?.clear();
     setBtnStatus("idle", 0);
@@ -1762,6 +1808,7 @@
       await refreshSettings();
       const settingsChanged = !!(changes.method || changes.genre || changes.intensity);
       const applied = !!changes.applyAt;
+      if (applied) stagedMode = null;
       if (settingsChanged || applied) {
         debugPush({
           event: settingsChanged ? "settings-changed" : "apply-refresh",
@@ -1813,15 +1860,20 @@
         updateBtnUi();
         if (enabled && active) startSchedule();
       }
-      if (changes.active) {
+      if ((changes.active || changes.adsOnly) && !applied && !settingsChanged) {
+        runToken++;
+        cancelSchedule();
+        if (adsOnly) {
+          playableWindows = [];
+          sponsorSkips = sponsorSkips.filter((s) => ["sponsor", "selfpromo"].includes(s.category));
+          updatePreviewBar();
+        }
         if (!active) {
-          runToken++;
-          cancelSchedule();
           previewBar?.clear();
           renderMomentsPanel({ emptyHint: "Functions are off" });
         } else if (enabled && getVideoIdFromUrl()) {
           const id = getVideoIdFromUrl();
-          const sameVideo = videoId === id && (playableWindows.length || restoreMomentCache(id));
+          const sameVideo = !adsOnly && videoId === id && restoreMomentCache(id);
           if (sameVideo) {
             runningForId = id;
             updatePreviewBar();

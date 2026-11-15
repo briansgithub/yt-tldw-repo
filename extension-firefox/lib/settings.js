@@ -13,6 +13,7 @@
     momentsShowAskIo: false, // moments panel: show Ask prompt + response
     theme: "dark", // dark | light | oled — extension pages and the moments panel
     active: true, // moments-panel switch: false pauses every function, panel stays
+    adsOnly: false, // skip SponsorBlock segments without extracting or auto-jumping moments
   };
 
   const GENRES = [
