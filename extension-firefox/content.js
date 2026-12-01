@@ -226,6 +226,32 @@
     return node;
   }
 
+  /**
+   * A single button that shows the current option and moves to the next on each tap (shift-click goes
+   * back), wrapping around. Replaces <select>, whose list opens in a separate popup on Firefox for Android.
+   */
+  function cycleButton(name, items, value, className, onPick, hint = "") {
+    const btn = element("button", className + " yt-tldw-cycle");
+    btn.type = "button";
+    const paint = (id) => {
+      const item = items.find((x) => x.id === id) || items[0];
+      btn.dataset.value = item.id;
+      btn.textContent = item.label;
+      btn.setAttribute("aria-label", `${name}: ${item.label}, tap to change`);
+      btn.title = `${name}: ${item.label}. Tap for the next option.${hint ? " " + hint : ""}`;
+    };
+    btn.addEventListener("click", (e) => {
+      e?.preventDefault?.();
+      e?.stopPropagation?.();
+      if (btn.disabled) return;
+      const next = S.cycleNext(items, btn.dataset.value, e?.shiftKey ? -1 : 1);
+      paint(next.id);
+      onPick(next.id);
+    });
+    paint(value);
+    return btn;
+  }
+
   function svg(markup) {
     return new DOMParser().parseFromString(markup, "image/svg+xml").documentElement;
   }
@@ -1478,70 +1504,43 @@
       title.append(indicator);
     }
     title.dataset.action = "toggle";
-    const genreSel = document.createElement("select");
-    genreSel.className = "yt-tldw-pick";
-    genreSel.setAttribute("aria-label", "Genre");
-    for (const g of S.GENRES) {
-      const opt = document.createElement("option");
-      opt.value = g.id;
-      opt.textContent = g.label;
-      genreSel.append(opt);
-    }
-    genreSel.value = S.normalizeGenre(stagedGenre || genre);
-    genreSel.addEventListener("change", () => {
-      stagedGenre = genreSel.value;
+    const genreSel = cycleButton("Genre", S.GENRES, S.normalizeGenre(stagedGenre || genre), "yt-tldw-pick", (id) => {
+      stagedGenre = id;
     });
-    const intensitySel = document.createElement("select");
-    intensitySel.className = "yt-tldw-pick";
-    intensitySel.setAttribute("aria-label", "Intensity");
-    for (const item of S.INTENSITIES) {
-      const opt = document.createElement("option");
-      opt.value = item.id;
-      opt.textContent = item.label;
-      intensitySel.append(opt);
-    }
-    intensitySel.value = S.normalizeIntensity(stagedIntensity || intensity);
-    intensitySel.addEventListener("change", () => {
-      stagedIntensity = intensitySel.value;
-    });
+    const intensitySel = cycleButton("Intensity", S.INTENSITIES, S.normalizeIntensity(stagedIntensity || intensity),
+      "yt-tldw-pick", (id) => {
+        stagedIntensity = id;
+      });
     const applyBtn = element("button", "yt-tldw-apply", "Apply");
     applyBtn.type = "button";
     applyBtn.dataset.action = "apply-picks";
     applyBtn.title = "Apply playback mode, genre and intensity to this video";
-    const fn = element("select", "yt-tldw-pick yt-tldw-mode");
-    fn.setAttribute("aria-label", "Playback mode");
-    fn.title = "Off: pause YT-TLDW. Skip Ads: skip ads and mark them red. On: play moments and skip sponsorships.";
-    for (const [value, label] of [["off", "Off"], ["ads", "Skip Ads"], ["on", "On"]]) {
-      const option = element("option", "", label);
-      option.value = value;
-      fn.append(option);
-    }
-    fn.value = stagedMode || (!active ? "off" : adsOnly ? "ads" : "on");
-    const updatePickAvailability = () => {
-      const disabled = fn.value !== "on";
+    const updatePickAvailability = (mode) => {
+      const disabled = mode !== "on";
       genreSel.disabled = disabled;
       intensitySel.disabled = disabled;
     };
-    updatePickAvailability();
-    fn.addEventListener("change", () => {
-      updatePickAvailability();
-      stagedMode = null;
-      active = fn.value !== "off";
-      adsOnly = fn.value === "ads";
-      sponsorshipsExpanded = false;
-      const disclosure = el.querySelector?.(".yt-tldw-sponsorships");
-      if (disclosure) disclosure.open = false;
-      if (!active) {
-        runToken++;
-        clearTimeout(navigationTimer);
-        cancelSchedule();
-        setBtnStatus("idle", 0);
-        previewBar?.clear();
-        if (bridgeReady) bridgeCall("resetDomSession", { hard: true }, 3000).catch(() => {});
-        renderMomentsPanel({ emptyHint: "Functions are off." });
-      }
-      api.storage.local.set({ active, adsOnly }).catch(() => {});
-    });
+    const fn = cycleButton("Playback mode", S.MODES, stagedMode || (!active ? "off" : adsOnly ? "ads" : "on"),
+      "yt-tldw-pick yt-tldw-mode", (mode) => {
+        updatePickAvailability(mode);
+        stagedMode = null;
+        active = mode !== "off";
+        adsOnly = mode === "ads";
+        sponsorshipsExpanded = false;
+        const disclosure = el.querySelector?.(".yt-tldw-sponsorships");
+        if (disclosure) disclosure.open = false;
+        if (!active) {
+          runToken++;
+          clearTimeout(navigationTimer);
+          cancelSchedule();
+          setBtnStatus("idle", 0);
+          previewBar?.clear();
+          if (bridgeReady) bridgeCall("resetDomSession", { hard: true }, 3000).catch(() => {});
+          renderMomentsPanel({ emptyHint: "Functions are off." });
+        }
+        api.storage.local.set({ active, adsOnly }).catch(() => {});
+      }, "Off: pause YT-TLDW. Skip Ads: skip ads and mark them red. On: play moments and skip sponsorships.");
+    updatePickAvailability(fn.dataset.value);
     const chev = element("span", "yt-tldw-panel-chev");
     chev.dataset.action = "toggle";
     chev.setAttribute("aria-hidden", "true");

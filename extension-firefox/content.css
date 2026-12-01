@@ -260,6 +260,19 @@ html #yt-tldw-moments[data-theme="light"] {
   background: var(--yt-tldw-bg);
 }
 #yt-tldw-moments .yt-tldw-mode { min-height: 32px; }
+#yt-tldw-moments .yt-tldw-cycle {
+  cursor: pointer;
+  text-align: left;
+  white-space: nowrap;
+  font-weight: 600;
+  touch-action: manipulation;
+}
+#yt-tldw-moments .yt-tldw-cycle::after {
+  content: " \21BB"; /* cycle glyph: tapping advances to the next option */
+  color: var(--yt-tldw-muted);
+  font-weight: 400;
+}
+#yt-tldw-moments .yt-tldw-cycle:active { background: var(--yt-tldw-active); }
 #yt-tldw-moments.yt-tldw-inactive .yt-tldw-panel-body { opacity: 0.45; }
 #yt-tldw-moments .yt-tldw-ask-io {
   padding: 6px 10px 8px;

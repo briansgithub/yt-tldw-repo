@@ -87,12 +87,15 @@ test("Firefox panel presents three persisted modes and collapsed sponsorships", 
   f.h.configure(true, false);
   f.h.seed();
   f.h.render();
-  const select = f.panel().children[0].children.find((el) => el.className?.includes("yt-tldw-mode"));
-  assert.deepEqual(Array.from(select.children, (el) => el.children[0]), ["Off", "Skip Ads", "On"]);
-  assert.equal(select.value, "on");
-  for (const [value, active, adsOnly] of [["off", false, false], ["ads", true, true], ["on", true, false]]) {
-    select.value = value;
-    select.listeners.change();
+  const modeBtn = () => f.panel().children[0].children.find((el) => el.className?.includes("yt-tldw-mode"));
+  assert.equal(modeBtn().tag, "button", "no <select> popup");
+  assert.equal(modeBtn().dataset.value, "on");
+  assert.equal(modeBtn().textContent, "On");
+  for (const [value, active, adsOnly, label] of [["off", false, false, "Off"], ["ads", true, true, "Skip Ads"], ["on", true, false, "On"]]) {
+    modeBtn().listeners.click({}); // On -> Off (wraps) -> Skip Ads -> On
+    assert.equal(modeBtn().dataset.value, value);
+    assert.equal(modeBtn().textContent, label);
+    assert.equal(modeBtn()["aria-label"], `Playback mode: ${label}, tap to change`);
     assert.equal(f.writes.at(-1).active, active, "mode applies immediately");
     assert.equal(f.writes.at(-1).adsOnly, adsOnly);
     assert.equal(f.messages.length, 0, "mode must not apply staged genre/intensity");
@@ -128,8 +131,8 @@ test("loading panel exposes mode control and Off immediately cancels pending wor
   assert.equal(header.children[0].children[1].className, "yt-tldw-loading-indicator");
   const mode = header.children.find((el) => el.className?.includes("yt-tldw-mode"));
   const token = f.h.token();
-  mode.value = "off";
-  mode.listeners.change();
+  mode.listeners.click({}); // On -> Off
+  assert.equal(mode.dataset.value, "off");
   assert.equal(f.writes.at(-1).active, false);
   assert.ok(f.h.token() > token);
   assert.equal(f.h.autoSeek(), false);
@@ -215,4 +218,52 @@ test("ad playback bar segments render red", () => {
   assert.equal(rendered[0].style.backgroundColor, "#e53935");
   assert.equal(rendered[0].style.left, "10%");
   assert.equal(rendered[0].style.right, "80%");
+});
+
+test("genre and intensity buttons cycle in order, wrap, go back on shift, and the choice persists until Apply", () => {
+  const f = fixture();
+  f.h.configure(true, false);
+  f.h.render();
+  const pick = (name) => f.panel().children[0].children.find((el) => el["aria-label"]?.startsWith(name + ":"));
+  assert.equal(pick("Genre").textContent, "Facts");
+  assert.equal(pick("Genre")["aria-label"], "Genre: Facts, tap to change");
+  const seen = [];
+  for (let i = 0; i < 4; i++) {
+    pick("Genre").listeners.click({});
+    seen.push(pick("Genre").dataset.value);
+  }
+  assert.deepEqual(seen, ["funny", "popular", "facts", "funny"], "wraps from the last option to the first");
+  pick("Genre").listeners.click({ shiftKey: true });
+  assert.equal(pick("Genre").dataset.value, "facts", "shift goes back");
+  pick("Genre").listeners.click({ shiftKey: true });
+  assert.equal(pick("Genre").dataset.value, "popular", "backwards wraps from the first to the last");
+  pick("Intensity").listeners.click({});
+  assert.equal(pick("Intensity").dataset.value, "weak");
+  pick("Intensity").listeners.click({});
+  assert.equal(pick("Intensity").dataset.value, "aggressive");
+  f.h.render(); // a re-render keeps the staged choices
+  assert.equal(pick("Genre").dataset.value, "popular");
+  assert.equal(pick("Intensity").dataset.value, "aggressive");
+  assert.equal(f.writes.length, 0, "staged until Apply, as before");
+  f.panel().listeners.click({ target: { closest: () => ({ getAttribute: () => "apply-picks" }) }, preventDefault() {}, stopPropagation() {} });
+  assert.equal(f.messages.at(-1).settings.genre, "popular");
+  assert.equal(f.messages.at(-1).settings.intensity, "aggressive");
+});
+
+test("genre and intensity buttons are inert unless the mode is On", () => {
+  const f = fixture();
+  f.h.configure(true, true);
+  f.h.render();
+  const g = f.panel().children[0].children.find((el) => el["aria-label"]?.startsWith("Genre:"));
+  assert.equal(g.disabled, true);
+  g.listeners.click({});
+  assert.equal(g.dataset.value, "facts");
+});
+
+test("cycleNext wraps both ways and recovers from an unknown value", () => {
+  const items = [{ id: "a" }, { id: "b" }, { id: "c" }];
+  assert.equal(S.cycleNext(items, "c").id, "a");
+  assert.equal(S.cycleNext(items, "a", -1).id, "c");
+  assert.equal(S.cycleNext(items, "zzz").id, "a");
+  assert.deepEqual(S.MODES.map((m) => m.id), ["off", "ads", "on"], "mode order unchanged");
 });

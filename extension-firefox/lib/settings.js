@@ -22,6 +22,13 @@
     { id: "popular", label: "Popular" },
   ];
 
+  // Playback mode shown in the moments panel (order is the cycle order).
+  const MODES = [
+    { id: "off", label: "Off" },
+    { id: "ads", label: "Skip Ads" },
+    { id: "on", label: "On" },
+  ];
+
   const INTENSITIES = [
     { id: "aggressive", label: "Aggressive" },
     { id: "mild", label: "Mild" },
@@ -272,6 +279,13 @@
     return kept;
   }
 
+  /** The option after `id` in `items` (before it when dir < 0), wrapping around; unknown id starts at the first. */
+  function cycleNext(items, id, dir = 1) {
+    const at = items.findIndex((x) => x.id === id);
+    if (at < 0) return items[0];
+    return items[(at + (dir < 0 ? -1 : 1) + items.length) % items.length];
+  }
+
   function labelGenre(g) {
     return GENRES.find((x) => x.id === normalizeGenre(g))?.label || "Facts";
   }
@@ -284,6 +298,8 @@
     DEFAULTS,
     GENRES,
     INTENSITIES,
+    MODES,
+    cycleNext,
     normalizeGenre,
     normalizeIntensity,
     normalizeMethod,
