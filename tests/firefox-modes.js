@@ -73,6 +73,9 @@ function fixture() {
       token: () => runToken,
       run: () => runForCurrentVideo({ forceFresh: true, jumpToFirst: true }),
       windows: () => playableWindows,
+      setWindows: (w) => { playableWindows = w; },
+      jump: jumpToSegment,
+      note: noteProgress,
     };
   `);
   ctx.testVideo = video;
@@ -266,4 +269,23 @@ test("cycleNext wraps both ways and recovers from an unknown value", () => {
   assert.equal(S.cycleNext(items, "a", -1).id, "c");
   assert.equal(S.cycleNext(items, "zzz").id, "a");
   assert.deepEqual(S.MODES.map((m) => m.id), ["off", "ads", "on"], "mode order unchanged");
+});
+
+test("Previous restarts the current section after 2 s, else goes to the section before; Next advances", () => {
+  const f = fixture();
+  f.h.configure(true, false);
+  f.h.setWindows([{ start: 50, end: 60 }, { start: 100, end: 110 }, { start: 150, end: 160 }]);
+  const jump = (t, dir) => { f.video.currentTime = t; f.h.note(t); f.seeks.length = 0; f.h.jump(dir); return f.seeks.at(-1); };
+  assert.equal(jump(105, -1), 100.01, "5 s into section 2: restart section 2");
+  assert.equal(jump(101.5, -1), 50.01, "within 2 s of section 2's start: go to section 1");
+  assert.equal(jump(155, -1), 150.01, "mid section 3: restart it");
+  assert.equal(jump(150.5, -1), 100.01, "start of section 3: section 2");
+  assert.equal(jump(52, -1), 50.01, "start of the first section: restarts the first, never wraps");
+  assert.equal(jump(55, -1), 50.01);
+  assert.equal(jump(55, 1), 100.01, "next from section 1");
+  assert.equal(jump(105, 1), 150.01, "next from section 2");
+  assert.equal(jump(155, 1), 150.01, "next at the last section keeps the existing behaviour (stays on it)");
+  assert.equal(jump(20, 1), 50.01, "before the first section: next goes to it");
+  f.h.configure(true, true); // Skip Ads: section navigation is off
+  assert.equal(jump(105, 1), undefined);
 });
