@@ -31,6 +31,28 @@
   display: block;
   margin: 0 auto;
 }
+.yt-tldw-controls.yt-tldw-mobile {
+  /* m.youtube.com bottom-left control cell: sit beside the time pill like a native icon button */
+  height: 44px;
+  margin: 0 0 0 2px;
+  vertical-align: middle;
+}
+.yt-tldw-controls.yt-tldw-mobile .yt-tldw-nav {
+  width: 40px;
+  min-width: 40px;
+  height: 40px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+.yt-tldw-controls.yt-tldw-mobile .yt-tldw-nav:active:not(:disabled) { background: rgba(255,255,255,0.2); }
+.yt-tldw-controls.yt-tldw-mobile .yt-tldw-tri { width: 22px; height: 22px; }
 .yt-tldw-btn {
   display: inline-flex !important;
   align-items: center;

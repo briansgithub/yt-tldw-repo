@@ -51,6 +51,7 @@
   // reset the playhead to ~0 on its own (stalled stream, reloaded <video>); without this, 0:00 looks like
   // a fresh start and the scheduler replays the FIRST section instead of resuming.
   let resumeAt = null; // { id, t }
+  const PREV_RESTART_S = 2; // Previous restarts the current section after this many seconds into it
   const RESET_BACK_MIN = 4; // seconds the playhead must drop behind resumeAt to count as a player reset
   const RESET_USER_QUIET_MS = 3000; // a scrub/tap/key just now means the user moved it
   let lastPlayhead = 0;
@@ -482,12 +483,12 @@
     const idx = findWindowIndexAt(t);
     let target = null;
     if (direction < 0) {
-      if (idx > 0) target = playableWindows[idx - 1];
-      else if (idx === 0) {
-        // Restart first segment if already near its start; else rewind to start
-        const cur = playableWindows[0];
-        target = cur;
-      } else target = playableWindows[0];
+      // Usual media-player convention: past the first PREV_RESTART_S seconds of a section, Previous
+      // restarts that section; at its very start it goes to the section before (the first one restarts).
+      const cur = idx >= 0 ? playableWindows[idx] : null;
+      if (cur && t - cur.start > PREV_RESTART_S) target = cur;
+      else if (idx > 0) target = playableWindows[idx - 1];
+      else target = playableWindows[0];
     } else {
       if (idx >= 0 && idx < playableWindows.length - 1) target = playableWindows[idx + 1];
       else if (idx < 0) target = findNextWindow(t) || playableWindows[0];
@@ -546,7 +547,7 @@
         badge.hidden = true;
       }
     }
-    const hasSeg = count > 0 && status === "ready";
+    const hasSeg = count > 0 && status === "ready" && active && !adsOnly;
     if (prevBtn) prevBtn.disabled = !hasSeg;
     if (nextBtn) nextBtn.disabled = !hasSeg;
     if (autoBtn) {
@@ -578,7 +579,9 @@
       updateBtnUi();
       return;
     }
-    const controls =
+    // m.youtube.com has no .ytp-* bar: its control bar lives in #player-control-container (inside the
+    // fullscreen element), the bottom-left cell holds the time pill. Put the section buttons beside it.
+    const controls = (mobile && document.querySelector(".player-controls-bottom-left")) ||
       document.querySelector(".ytp-right-controls") ||
       document.querySelector(".ytp-chrome-controls") ||
       document.querySelector(".ytp-left-controls");
@@ -588,6 +591,8 @@
     root.id = CONTROLS_ID;
     root.className = "yt-tldw-controls";
     root.dataset.ytTldwUi = "1";
+    const mobileBar = controls.classList.contains("player-controls-bottom-left");
+    if (mobileBar) root.classList.add("yt-tldw-mobile");
     function playerButton(action, label, className, icon) {
       const btn = element("button", "ytp-button " + className, icon);
       btn.type = "button";
@@ -612,8 +617,11 @@
     const badge = element("span", "yt-tldw-badge");
     spinner.hidden = badge.hidden = true;
     auto.append(spinner, badge);
-    root.append(playerButton("prev", "Previous segment", "yt-tldw-nav", triangle("16,4 6,12 16,20")),
-      auto, playerButton("next", "Next segment", "yt-tldw-nav", triangle("8,4 18,12 8,20")));
+    const prevButton = playerButton("prev", "Previous segment", "yt-tldw-nav", triangle("16,4 6,12 16,20"));
+    const nextButton = playerButton("next", "Next segment", "yt-tldw-nav", triangle("8,4 18,12 8,20"));
+    // The mobile bar only gets section navigation; auto-jump stays in the moments panel.
+    if (mobileBar) root.append(prevButton, nextButton);
+    else root.append(prevButton, auto, nextButton);
     root.addEventListener("click", (e) => {
       const t = e.target.closest("[data-action]");
       if (!t || !root.contains(t)) return;
