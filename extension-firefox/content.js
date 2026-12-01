@@ -1319,43 +1319,55 @@
     }
   }
 
-  function mountMomentsPanelHost(panel) {
-    // Prefer secondary column (above related); fall back to fixed overlay.
-    // Watch Party docks #watch-party-panel at the top of that column.
-    // Pick the first candidate that is actually rendered: in the narrow/"desktop site on a phone"
-    // layout #secondary is display:none, so #secondary-inner has no box and the panel would be
-    // mounted invisibly. The visible list is then the #related inside #below.
-    const hostSelectors = [
-      ...(mobile ? ["ytm-watch .watch-below-the-player", "#watch-below-the-player", "ytm-watch #below"] : []),
-      "#secondary-inner", "#secondary", "#related",
-    ];
-    let secondary = null;
+  /** The container directly under the video player (title/metadata sit in it), or null until YouTube builds it. */
+  function belowPlayerHost() {
+    const hostSelectors = mobile
+      ? ["ytm-watch .watch-below-the-player", "#watch-below-the-player", "ytm-watch #below"]
+      : ["ytd-watch-flexy #below"];
     let anyHost = null;
     for (const sel of hostSelectors) {
       for (const el of document.querySelectorAll(sel)) {
         anyHost = anyHost || el;
-        if (el.getClientRects().length) { secondary = el; break; }
+        // Prefer a rendered one; a host hidden by fullscreen/theater toggles still beats moving the panel.
+        if (el.getClientRects().length) return el;
       }
-      if (secondary) break;
     }
-    secondary = secondary || anyHost;
-    const party = watchPartyPanel();
-    if (secondary) {
-      panel.classList.add("yt-tldw-panel-inline");
-      panel.classList.remove("yt-tldw-panel-overlay");
-      if (party && secondary.contains(party)) {
-        if (panel.previousElementSibling !== party) party.insertAdjacentElement("afterend", panel);
-      } else if (panel.parentElement !== secondary) {
-        secondary.insertBefore(panel, secondary.firstChild);
-      }
-      return;
-    }
-    panel.classList.add("yt-tldw-panel-overlay");
-    panel.classList.remove("yt-tldw-panel-inline");
-    if (!panel.parentElement) document.documentElement.appendChild(panel);
+    return anyHost;
   }
 
+  /**
+   * Mounts the moments panel under the player. Never floats over the video: until YouTube has built
+   * the below-player container the panel is parked hidden, and scheduleMomentsMount() (driven by the
+   * page MutationObserver) moves it in the moment the container appears or is rebuilt.
+   * Watch Party docks #watch-party-panel in the side column, so it never shares this host.
+   */
+  function mountMomentsPanelHost(panel) {
+    const host = belowPlayerHost();
+    if (!host) {
+      panel.classList.add("yt-tldw-panel-parked");
+      if (!panel.parentElement) document.documentElement.appendChild(panel);
+      return;
+    }
+    panel.classList.remove("yt-tldw-panel-parked");
+    panel.classList.add("yt-tldw-panel-inline");
+    const party = watchPartyPanel();
+    if (party && host.contains(party)) {
+      if (panel.previousElementSibling !== party) party.insertAdjacentElement("afterend", panel);
+    } else if (panel.parentElement !== host) {
+      host.insertBefore(panel, host.firstChild);
+    }
+  }
 
+  let momentsMountTimer = null;
+  /** Cheap, throttled re-mount for SPA navigation, layout toggles and a late-built below-player host. */
+  function scheduleMomentsMount() {
+    if (momentsMountTimer) return;
+    momentsMountTimer = setTimeout(() => {
+      momentsMountTimer = null;
+      const panel = document.getElementById(PANEL_ID);
+      if (panel) mountMomentsPanelHost(panel);
+    }, 50);
+  }
 
   function ensurePreviewBar() {
     if (previewBar) return previewBar;
@@ -1972,6 +1984,7 @@
     let btnObsTimer = null;
     const obs = new MutationObserver((mutations) => {
       onNavigate();
+      scheduleMomentsMount();
       const partyBefore = watchPartyOpen;
       syncWatchPartyChrome();
       if (!partyBefore && watchPartyOpen && enabled) {
