@@ -567,6 +567,33 @@
     if (nextBtn) nextBtn.title = watchPartyOpen ? "Next segment (moves the whole Watch Party)" : "Next segment";
   }
 
+  // Close the tab from the player bar (works in fullscreen, where the browser's own tab UI is hidden).
+  // Two taps within CLOSE_ARM_MS: the first arms (button turns red and says "Close tab?").
+  let closeGuard = null;
+  let closeDisarmTimer = null;
+  function paintCloseButton(btn, armed) {
+    btn.toggleAttribute("data-armed", armed);
+    btn.setAttribute("aria-label", armed ? "Tap again to close this tab" : "Close this tab (tap twice)");
+    btn.title = armed ? "Tap again to close this tab" + (watchPartyActive() ? " (this ends your Watch Party)" : "")
+      : "Close this tab (tap twice)";
+  }
+  function closeTabTap(btn) {
+    closeGuard ||= globalThis.YtTldwCloseGuard.createCloseGuard({ windowMs: 2500 });
+    if (closeGuard.tap() === "arm") {
+      paintCloseButton(btn, true);
+      clearTimeout(closeDisarmTimer);
+      closeDisarmTimer = setTimeout(() => paintCloseButton(btn, false), 2600);
+      return;
+    }
+    clearTimeout(closeDisarmTimer);
+    paintCloseButton(btn, false);
+    debugPush({ event: "close-tab" });
+    try {
+      if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
+    } catch (_) {}
+    api.runtime.sendMessage({ type: "YT_TLDW_CLOSE_TAB" }).catch(() => {});
+  }
+
   function updateBtnUi() {
     setBtnStatus(enabled ? btnStatus : "idle", btnCount);
   }
@@ -600,6 +627,21 @@
       btn.setAttribute("aria-label", label);
       return btn;
     }
+    function cross() {
+      const ns = "http://www.w3.org/2000/svg";
+      const icon = document.createElementNS(ns, "svg");
+      icon.setAttribute("viewBox", "0 0 24 24");
+      icon.setAttribute("class", "yt-tldw-tri");
+      icon.setAttribute("aria-hidden", "true");
+      const path = document.createElementNS(ns, "path");
+      path.setAttribute("d", "M6 6l12 12M18 6L6 18");
+      path.setAttribute("stroke", "currentColor");
+      path.setAttribute("stroke-width", "2.4");
+      path.setAttribute("stroke-linecap", "round");
+      path.setAttribute("fill", "none");
+      icon.append(path);
+      return icon;
+    }
     function triangle(points) {
       const ns = "http://www.w3.org/2000/svg";
       const icon = document.createElementNS(ns, "svg");
@@ -617,11 +659,12 @@
     const badge = element("span", "yt-tldw-badge");
     spinner.hidden = badge.hidden = true;
     auto.append(spinner, badge);
+    const closeButton = playerButton("close", "Close this tab (tap twice)", "yt-tldw-nav yt-tldw-close", cross());
     const prevButton = playerButton("prev", "Previous segment", "yt-tldw-nav", triangle("16,4 6,12 16,20"));
     const nextButton = playerButton("next", "Next segment", "yt-tldw-nav", triangle("8,4 18,12 8,20"));
     // The mobile bar only gets section navigation; auto-jump stays in the moments panel.
-    if (mobileBar) root.append(prevButton, nextButton);
-    else root.append(prevButton, auto, nextButton);
+    if (mobileBar) root.append(prevButton, nextButton, closeButton);
+    else root.append(prevButton, auto, nextButton, closeButton);
     root.addEventListener("click", (e) => {
       const t = e.target.closest("[data-action]");
       if (!t || !root.contains(t)) return;
@@ -630,6 +673,7 @@
       const action = t.getAttribute("data-action");
       if (action === "prev") jumpToSegment(-1);
       else if (action === "next") jumpToSegment(1);
+      else if (action === "close") closeTabTap(t);
       else if (action === "auto") {
         if (partyFollow) setPartyFollow(false, { reason: "auto-button" });
         else setAutoJump(!autoJump);

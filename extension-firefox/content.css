@@ -53,6 +53,18 @@
 }
 .yt-tldw-controls.yt-tldw-mobile .yt-tldw-nav:active:not(:disabled) { background: rgba(255,255,255,0.2); }
 .yt-tldw-controls.yt-tldw-mobile .yt-tldw-tri { width: 22px; height: 22px; }
+.yt-tldw-controls .yt-tldw-close[data-armed] {
+  color: #ff5252;
+  opacity: 1;
+  width: auto;
+  padding: 0 8px 0 4px;
+}
+.yt-tldw-controls .yt-tldw-close[data-armed]::after {
+  content: "Close tab?";
+  font: 600 12px/1 "Roboto", "Arial", sans-serif;
+  white-space: nowrap;
+  margin-left: 2px;
+}
 .yt-tldw-btn {
   display: inline-flex !important;
   align-items: center;
