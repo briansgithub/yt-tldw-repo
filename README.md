@@ -44,7 +44,7 @@ with Android Debug Bridge and Firefox remote debugging enabled.
 
 ## Playback controls
 
-- **Firefox moments panel**: choose **Off** to pause YT-TLDW, **Skip Ads** to play the full video while skipping SponsorBlock sponsor and self-promotion ads (marked red on the playback bar), or **On** for essential moments plus sponsorship skips. Skip Ads leaves interaction reminders and other non-ad content alone and shows no green moment markers. Sponsorship rows appear under a **Sponsorships** disclosure, collapsed by default for each video.
+- **Firefox moments panel**: choose **Off** to pause YT-TLDW, **Skip Ads** to play the full video while skipping SponsorBlock sponsor, self-promotion and intro (intro animation or title card) segments, all treated as ads (marked red on the playback bar), or **On** for essential moments plus sponsorship skips. Skip Ads leaves interaction reminders and other non-ad content alone and shows no green moment markers. Sponsorship rows appear under a **Sponsorships** disclosure, collapsed by default for each video.
 - **Toolbar left-click** opens a popup: On/Off, Genre (Facts / Funny / Popular), Intensity (Aggressive / Mild / Weak).
 - **Toolbar right-click** context menu: On/Off checkbox plus Genre/Intensity radios (kept in sync).
 - **In-player controls** (when ON): previous segment ◀, center auto-jump toggle, next segment ▶. Extension On/Off stays in the popup/toolbar badge.
