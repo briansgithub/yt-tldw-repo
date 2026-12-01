@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "YT-TLDW",
-  "version": "0.2.17",
+  "version": "0.2.18",
   "description": "Play only essential YouTube moments (Ask/Gemini + most-replayed heatmap for Popular) and always skip sponsors (SponsorBlock API).",
   "homepage_url": "https://github.com/ajayyy/SponsorBlock",
   "permissions": [
@@ -79,6 +79,7 @@
       ],
       "js": [
         "lib/settings.js",
+        "lib/close-guard.js",
         "lib/previewBar.js",
         "content.js"
       ],

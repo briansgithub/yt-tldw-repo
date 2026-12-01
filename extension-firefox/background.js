@@ -282,7 +282,7 @@ async function fetchSponsorBlock(videoId) {
   return { ok: true, segments, status: res.status, prefix };
 }
 
-extension.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
+extension.runtime.onMessage.addListener((msg, sender, sendResponse) => {
   if (!msg?.type?.startsWith("YT_TLDW_")) return false;
   (async () => {
     if (msg?.type === "YT_TLDW_LOG") {
@@ -307,6 +307,18 @@ extension.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
       const state = await getState();
       await setEnabled(!state.enabled);
       sendResponse(await getState());
+      return;
+    }
+    if (msg?.type === "YT_TLDW_CLOSE_TAB") {
+      // A content script cannot close a tab it did not open; tabs.remove on the sender's own tab needs
+      // no extra permission. Only a YouTube content script's tab is ever closed.
+      const tabId = sender?.tab?.id;
+      if (tabId == null || !/^https:\/\/(www|m)\.youtube\.com\//.test(sender.url || sender.tab.url || "")) {
+        sendResponse({ ok: false, error: "no YouTube tab" });
+        return;
+      }
+      await extension.tabs.remove(tabId);
+      sendResponse({ ok: true });
       return;
     }
     if (msg?.type === "YT_TLDW_SPONSORBLOCK") {
