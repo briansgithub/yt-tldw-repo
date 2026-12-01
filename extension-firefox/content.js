@@ -42,6 +42,12 @@
   let partyFollow = false;
   let ownSeek = null; // { to, at } of the last seek this script made
   let userSeekInputAt = 0;
+  // Where playback legitimately is (last forward position or the section we sought to). The player can
+  // reset the playhead to ~0 on its own (stalled stream, reloaded <video>); without this, 0:00 looks like
+  // a fresh start and the scheduler replays the FIRST section instead of resuming.
+  let resumeAt = null; // { id, t }
+  const RESET_BACK_MIN = 4; // seconds the playhead must drop behind resumeAt to count as a player reset
+  const RESET_USER_QUIET_MS = 3000; // a scrub/tap/key just now means the user moved it
   let lastPlayhead = 0;
   let lastPlayheadAt = 0;
   let lastPlayheadEl = null;
@@ -730,16 +736,32 @@
     return sponsorSkips.find((s) => t >= s.start - 0.05 && t < s.end);
   }
 
+  function noteProgress(t) {
+    resumeAt = { id: getVideoIdFromUrl(), t };
+  }
+
+  /** True when the playhead fell far behind where we were without the user or this script moving it. */
+  function droppedBack(t) {
+    if (!resumeAt || resumeAt.id !== getVideoIdFromUrl()) return false;
+    if (Date.now() - userSeekInputAt < RESET_USER_QUIET_MS) {
+      noteProgress(t); // the user moved it on purpose: follow them
+      return false;
+    }
+    return t < resumeAt.t - RESET_BACK_MIN;
+  }
+
   function setCurrentTime(video, time) {
     try {
       const duration = video.duration;
       if (duration && time >= duration - 0.05) {
         video.pause();
         ownSeek = { to: Math.max(0, duration - 0.05), at: Date.now() };
+        noteProgress(ownSeek.to);
         video.currentTime = ownSeek.to;
         return;
       }
       ownSeek = { to: Math.max(0, time), at: Date.now() };
+      noteProgress(ownSeek.to);
       video.currentTime = ownSeek.to;
     } catch (e) {
       log("setCurrentTime failed", e);
@@ -765,6 +787,15 @@
       return;
     }
     const t = video.currentTime || 0;
+    if (!party && autoSeek() && playableWindows.length && droppedBack(t)) {
+      debugPush({ event: "resume-after-reset", from: t, to: resumeAt.t });
+      setCurrentTime(video, resumeAt.t);
+      scheduleTimer = setTimeout(startSchedule, 200);
+      return;
+    }
+    if (autoSeek() && !video.seeking) {
+      if (!resumeAt || resumeAt.id !== getVideoIdFromUrl() || t >= resumeAt.t) noteProgress(t);
+    }
     const sp = findSponsorAt(t);
     if (sp) {
       const after = playableWindows.length ? findNextWindow(sp.end) : null;
@@ -933,7 +964,7 @@
       if (Queue.hold(video)) return;
       const outside = autoSeek() && playableWindows.length && !findContainingWindow(t);
       const overdue = scheduleDueAt && Date.now() > scheduleDueAt + 700;
-      if (findSponsorAt(t) || outside || overdue || !scheduleTimer) startSchedule();
+      if (findSponsorAt(t) || outside || overdue || !scheduleTimer || droppedBack(t)) startSchedule();
     });
   }
 
@@ -1672,6 +1703,7 @@
     if (id !== videoId || jumpToFirst) partyFollow = false;
     videoId = id;
     runningForId = id;
+    resumeAt = null;
     cancelSchedule();
     playableWindows = [];
     sponsorSkips = [];
@@ -1781,6 +1813,7 @@
     clearTimeout(navigationTimer);
     runToken++;
     runningForId = null;
+    resumeAt = null;
     cancelSchedule();
     playableWindows = [];
     sponsorSkips = [];
