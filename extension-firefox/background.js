@@ -251,7 +251,7 @@ async function sha256Hex(value) {
 
 /**
  * Fetch skip segments via hashed prefix (SponsorBlock privacy method).
- * Categories: sponsor + selfpromo + interaction always; poi_highlight for fallback.
+ * Categories: sponsor + selfpromo + interaction + intro always; poi_highlight for fallback.
  */
 async function fetchSponsorBlock(videoId) {
   const hash = await sha256Hex(videoId);

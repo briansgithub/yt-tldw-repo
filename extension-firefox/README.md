@@ -3,7 +3,8 @@
 Chrome Manifest V3 extension: when toggled **ON**, tries to play only essential
 parts of a YouTube video (Ask/Gemini key moments, with heatmap/chapters/SB
 `poi_highlight` fallbacks) and **always skips** SponsorBlock `sponsor`,
-`selfpromo`, and `interaction` segments.
+`selfpromo`, and `interaction` segments, plus `intro` segments (intro animations and
+title cards), which are treated like ads.
 
 **License: GPL-3.0** (see `LICENSE`, `ATTRIBUTION.md`).
 

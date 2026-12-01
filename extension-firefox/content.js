@@ -13,6 +13,11 @@
   const Queue = globalThis.YtTldwQueuePlayback;
   const mobile = location.hostname === "m.youtube.com";
   const autoSeek = () => active && !adsOnly && !partyFollow && (Queue.isActive() ? !Queue.full() : autoJump);
+  // SponsorBlock categories skipped like ads. `intro` (intro animations / title cards, an interval
+  // without real content) is treated as an ad. Skip Ads mode skips only the ad-like ones.
+  const AD_CATEGORIES = ["sponsor", "selfpromo", "intro"];
+  const ALWAYS_SKIP_CATEGORIES = [...AD_CATEGORIES, "interaction"];
+  const CATEGORY_LABELS = { intro: "intro / title card" };
   const STORAGE_DEFAULTS = { ...S.DEFAULTS };
 
   let enabled = false;
@@ -706,7 +711,7 @@
 
   function buildWindows(moments, sbSegments) {
     const alwaysSkip = (sbSegments || []).filter((s) =>
-      (adsOnly ? ["sponsor", "selfpromo"] : ["sponsor", "selfpromo", "interaction"]).includes(s.category)
+      (adsOnly ? AD_CATEGORIES : ALWAYS_SKIP_CATEGORIES).includes(s.category)
     );
     sponsorSkips = alwaysSkip
       .map((s) => ({ start: s.start, end: s.end, category: s.category }))
@@ -1567,7 +1572,7 @@
       body.append(item);
     });
     sponsorSkips.forEach((skip) => sponsors.append(row("div", "yt-tldw-row yt-tldw-sponsor", skip,
-      "Skip: " + (skip.category || "sponsor"))));
+      "Skip: " + (CATEGORY_LABELS[skip.category] || skip.category || "sponsor"))));
     if (sponsorSkips.length) body.append(sponsors);
     if (!playableWindows.length && !sponsorSkips.length) body.append(element("div", "yt-tldw-empty", emptyHint || "No moments"));
     const previous = element("button", "yt-tldw-apply", "Previous");
@@ -1674,7 +1679,7 @@
     if (!cached || cached.videoId !== id || cached.genre !== genre || cached.intensity !== intensity) return false;
     playableWindows = buildWindows(cached.moments, cached.segments);
     sponsorSkips = (cached.segments || [])
-      .filter((s) => ["sponsor", "selfpromo", "interaction"].includes(s.category))
+      .filter((s) => ALWAYS_SKIP_CATEGORIES.includes(s.category))
       .map((s) => ({ start: s.start, end: s.end, category: s.category }))
       .sort((a, b) => a.start - b.start);
     lastUsedMethod = cached.used || "";
@@ -1939,7 +1944,7 @@
         cancelSchedule();
         if (adsOnly) {
           playableWindows = [];
-          sponsorSkips = sponsorSkips.filter((s) => ["sponsor", "selfpromo"].includes(s.category));
+          sponsorSkips = sponsorSkips.filter((s) => AD_CATEGORIES.includes(s.category));
           updatePreviewBar();
         }
         if (!active) {
