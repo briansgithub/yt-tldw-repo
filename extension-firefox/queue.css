@@ -59,17 +59,6 @@ button.yt-tldw-queue-card {
   color: CanvasText;
   background: Canvas;
 }
-.yt-tldw-queue-watch[data-floating] {
-  position: fixed;
-  bottom: 1rem;
-  right: .5rem;
-  z-index: 2000;
-  max-width: min(24rem, calc(100vw - 1rem));
-  max-height: 50vh;
-  overflow: auto;
-  border: 1px solid GrayText;
-  border-radius: .6rem;
-}
 .yt-tldw-queue-watch [role="status"] {
   margin: .35rem;
 }

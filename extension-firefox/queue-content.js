@@ -96,12 +96,11 @@
     const host = document.querySelector(location.hostname === "m.youtube.com"
       ? "ytm-watch .watch-below-the-player, #watch-below-the-player, ytm-watch #below, ytm-slim-video-metadata-section"
       : "ytd-watch-flexy #below, ytd-watch-metadata");
+    // Never float over the video: with no below-player host yet, stay out until the observer finds one.
     if (host) {
-      delete bar.dataset.floating;
       if (bar.parentElement !== host) host.prepend(bar);
-    } else if (document.body && !bar.isConnected) {
-      bar.dataset.floating = "";
-      document.body.append(bar);
+    } else {
+      bar.remove();
     }
   }
 
